@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم النظام الموحد السريع</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h1 { text-align: center; color: #2c3e50; font-size: 24px; margin-bottom: 30px; }
+        .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; margin-bottom: 20px; background: #fafafa; }
+        .card h2 { margin-top: 0; font-size: 18px; color: #34495e; border-bottom: 2px solid #3498db; padding-bottom: 5px; inline-size: max-content; }
+        label { display: block; margin: 10px 0 5px; font-weight: bold; font-size: 14px; }
+        input, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px; margin-bottom: 10px; }
+        button { width: 100%; padding: 12px; background-color: #3498db; color: #fff; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+        button:hover { background-color: #2980b9; }
+        .btn-billing { background-color: #2ecc71; }
+        .btn-billing:hover { background-color: #27ae60; }
+        .status-box { margin-top: 20px; padding: 15px; border-radius: 6px; display: none; font-size: 14px; line-height: 1.6; }
+        .pending { background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+        .completed { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .failed { background-color: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 لوحة تحكم النظام الموحد السريع</h1>
+
+    <!-- 🤖 قسم طلبات الذكاء الاصطناعي -->
+    <div class="card">
+        <h2>🤖 توليد نصوص الذكاء الاصطناعي</h2>
+        <label>رقم المستخدم (User ID):</label>
+        <input type="number" id="ai_user_id" value="101">
+        <label>اكتب طلبك (Prompt):</label>
+        <textarea id="ai_prompt" rows="3" placeholder="مثال: صمم لي واجهة تطبيق ويب سريعة..."></textarea>
+        <button onclick="sendAIRequest()">إرسال الأمر للمحرك</button>
+    </div>
+
+    <!-- 💳 قسم عمليات الدفع المالي -->
+    <div class="card">
+        <h2>💳 معالجة الدفع الإلكتروني</h2>
+        <label>رقم المستخدم (User ID):</label>
+        <input type="number" id="bill_user_id" value="101">
+        <label>المبلغ المطلوب ($):</label>
+        <input type="number" id="bill_amount" value="150.5" step="0.01">
+        <button class="btn-billing" onclick="sendBillingRequest()">تنفيذ عملية الدفع المالي</button>
+    </div>
+
+    <!-- 📦 شاشة عرض الحالة والنتائج اللحظية -->
+    <div id="status_container" class="status-box">
+        <strong>حالة المعاملة الحالية:</strong> <span id="task_status">قيد الانتظار...</span><br>
+        <strong>المعرف الرقمي للطلب:</strong> <span id="task_id_view">-</span><br>
+        <div id="result_view" style="margin-top: 10px; font-weight: bold;"></div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = "http://localhost:8000/api";
+
+    // 1. وظيفة إرسال طلب الذكاء الاصطناعي
+    async function sendAIRequest() {
+        showStatus("جاري إرسال الطلب لخادم الويب الفوري...", "pending");
+        try {
+            const response = await fetch(`${API_BASE}/ai/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    user_id: parseInt(document.getElementById("ai_user_id").value),
+                    prompt: document.getElementById("ai_prompt").value
+                })
+            });
+            const data = await response.json();
+            trackTask(data.task_id);
+        } catch (error) {
+            showStatus("فشل الاتصال بخادم الويب المحلي", "failed");
+        }
+    }
+
+    // 2. وظيفة إرسال طلب الدفع المالي
+    async function sendBillingRequest() {
+        showStatus("جاري إرسال طلب الدفع المالي...", "pending");
+        try {
+            const response = await fetch(`${API_BASE}/billing/charge`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    user_id: parseInt(document.getElementById("bill_user_id").value),
+                    amount: parseFloat(document.getElementById("bill_amount").value)
+                })
+            });
+            const data = await response.json();
+            trackTask(data.task_id);
+        } catch (error) {
+            showStatus("فشل الاتصال بخادم الويب المحلي", "failed");
+        }
+    }
+
+    // 3. وظيفة التتبع اللحظي التلقائي من قاعدة البيانات (Polling)
+    function trackTask(taskId) {
+        document.getElementById("task_id_view").innerText = taskId;
+        showStatus("تم استلام الطلب فورياً! جاري معالجة العملية وتحديث قاعدة البيانات بالخلفية...", "pending");
+
+        const interval = setInterval(async () => {
+            try {
+                const response = await fetch(`${API_BASE}/tasks/${taskId}`);
+                const data = await response.json();
+
+                if (data.status === "completed") {
+                    clearInterval(interval);
+                    showStatus("اكتملت العملية بنجاح وتم التحديث في قاعدة البيانات!", "completed");
+                    document.getElementById("result_view").innerText = "المخرجات المستلمة: " + data.result;
+                } else if (data.status === "failed") {
+                    clearInterval(interval);
+                    showStatus("فشلت معالجة العملية بالخلفية", "failed");
+                    document.getElementById("result_view").innerText = "الخطأ: " + data.result;
+                }
+            } catch (error) {
+                clearInterval(interval);
+                showStatus("حدث خطأ أثناء تتبع حالة الطلب الحالية", "failed");
+            }
+        }, 1000); // تحديث وفحص كل ثانية واحدة
+    }
+
+    function showStatus(message, className) {
+        const box = document.getElementById("status_container");
+        box.style.display = "block";
+        box.className = `status-box ${className}`;
+        document.getElementById("task_status").innerText = message;
+        document.getElementById("result_view").innerText = "";
+    }
+</script>
+
+</body>
+</html>
